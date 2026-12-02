@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Love Heart — 19 Idiomas</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #000000;
+      color: #ffeded;
+      font-family: 'Segoe UI', 'Noto Sans', 'Apple SD Gothic Neo', 'PingFang SC', 'Hiragino Sans', 'Tahoma', system-ui, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #heart-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: default;
+    }
+
+    /* Barra de controles minimalista en la esquina superior derecha */
+    #controls-wrapper {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    #controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 12px;
+      background: rgba(18, 8, 10, 0.58);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 77, 77, 0.22);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      opacity: 0.26;
+      transition: opacity 0.25s ease, transform 0.2s ease;
+      max-width: calc(100vw - 28px);
+    }
+
+    #controls-bar:hover,
+    #controls-bar:focus-within,
+    #controls-bar.active-touch {
+      opacity: 0.96;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 107, 107, 0.16);
+      background: rgba(255, 59, 48, 0.08);
+      color: rgba(255, 224, 224, 0.9);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 59, 48, 0.24);
+      border-color: rgba(255, 107, 107, 0.48);
+      color: #ffffff;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+
+    .ctrl-btn.is-active {
+      background: rgba(255, 59, 48, 0.34);
+      border-color: rgba(255, 120, 115, 0.65);
+      color: #ffffff;
+    }
+
+    .speed-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding-left: 2px;
+      padding-right: 2px;
+    }
+
+    .speed-btn {
+      padding: 6px 7px;
+      font-size: 11px;
+    }
+
+    #btn-show-controls {
+      display: none;
+      border-radius: 999px;
+      padding: 6px 11px;
+      background: rgba(18, 8, 10, 0.52);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 77, 77, 0.24);
+      color: rgba(255, 220, 220, 0.72);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      opacity: 0.35;
+      transition: opacity 0.2s ease, color 0.15s ease;
+    }
+
+    #btn-show-controls:hover {
+      opacity: 0.95;
+      color: #ffffff;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Píldora flotante inferior (solo visible al pasar el mouse o tocar una frase) */
+    #hover-pill {
+      position: fixed;
+      left: 50%;
+      bottom: clamp(18px, 4vh, 34px);
+      transform: translateX(-50%) translateY(8px);
+      z-index: 15;
+      pointer-events: none;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(20, 6, 8, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 94, 87, 0.38);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.75), 0 0 18px rgba(255, 59, 48, 0.18);
+      color: #fff2f2;
+      font-size: clamp(0.85rem, 1.8vw, 1rem);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    #hover-pill.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #hover-pill .lang-sep {
+      color: rgba(255, 110, 110, 0.75);
+      margin: 0 6px;
+    }
+
+    #hover-pill .lang-name {
+      color: rgba(255, 200, 200, 0.85);
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <!-- Lienzo principal de pantalla completa sobre fondo negro puro -->
+  <canvas id="heart-canvas"></canvas>
+
+  <!-- Controles discretos en esquina superior derecha -->
+  <div id="controls-wrapper">
+    <div id="controls-bar">
+      <button id="btn-pause" class="ctrl-btn" title="Pausar / Reanudar (Espacio)">⏸ Pausar</button>
+      <button id="btn-reset" class="ctrl-btn" title="Reiniciar animación (R)">↺ Reiniciar</button>
+      <div class="speed-group" role="group" aria-label="Velocidad">
+        <button class="ctrl-btn speed-btn" data-speed="0.5" title="Velocidad 0.5x">0.5x</button>
+        <button class="ctrl-btn speed-btn is-active" data-speed="1" title="Velocidad 1x">1x</button>
+        <button class="ctrl-btn speed-btn" data-speed="2" title="Velocidad 2x">2x</button>
+      </div>
+      <button id="btn-hide" class="ctrl-btn" title="Ocultar controles (H)">✕</button>
+    </div>
+    <button id="btn-show-controls" title="Mostrar controles (H)">⚙ Controles</button>
+  </div>
+
+  <!-- Tooltip minimalista para inspeccionar idioma al hacer hover/tap -->
+  <div id="hover-pill" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 1. FRASES EXACTAS EN 19 IDIOMAS Y PALETA CROMÁTICA
+      // =========================================================================
+      const PHRASES = [
+        { text: "I love you", lang: "Inglés" },
+        { text: "Seni seviyorum", lang: "Turco" },
+        { text: "Te amo", lang: "Español" },
+        { text: "Je t'aime", lang: "Francés" },
+        { text: "Ich liebe dich", lang: "Alemán" },
+        { text: "Ti amo", lang: "Italiano" },
+        { text: "Eu te amo", lang: "Portugués" },
+        { text: "Σ' αγαπώ", lang: "Griego" },
+        { text: "사랑해", lang: "Coreano" },
+        { text: "愛してる", lang: "Japonés" },
+        { text: "我爱你", lang: "Chino" },
+        { text: "मैं तुमसे प्यार करता हूँ", lang: "Hindi" },
+        { text: "أحبك", lang: "Árabe" },
+        { text: "Ik hou van jou", lang: "Neerlandés" },
+        { text: "Jag älskar dig", lang: "Sueco" },
+        { text: "Kocham cię", lang: "Polaco" },
+        { text: "Anh yêu em", lang: "Vietnamita" },
+        { text: "Aku cinta kamu", lang: "Indonesio" },
+        { text: "Я тебя люблю", lang: "Ruso" }
+      ];
+
+      // Paleta de rojos carmesí, escarlata y coral-rojo (RGB para interpolación suave)
+      const COLOR_PALETTE = [
+        [217, 38, 38],   // #d92626
+        [230, 50, 50],   // #e63232
+        [255, 59, 48],   // #ff3b30
+        [255, 77, 77],   // #ff4d4d
+        [255, 94, 87],   // #ff5e57
+        [255, 107, 107]  // #ff6b6b
+      ];
+
+      const FONT_STACK = "'Segoe UI', 'Noto Sans', 'Apple SD Gothic Neo', 'PingFang SC', 'Hiragino Sans', 'Tahoma', system-ui, sans-serif";
+      const PHASE1_DURATION = 7.0;   // Contorno horario (0s -> 7s)
+      const PHASE2_DURATION = 8.5;   // Relleno interior top-to-bottom (7s -> 15.5s)
+      const TOTAL_REVEAL = PHASE1_DURATION + PHASE2_DURATION;
+      const FADE_DURATION = 0.45;    // Fade-in suave por palabra
+
+      // =========================================================================
+      // 2. PRNG DETERMINISTA (MULBERRY32 CON SEMILLA 11, COMO random.Random(11))
+      // =========================================================================
+      function createMulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // =========================================================================
+      // 3. ECUACIÓN PARAMÉTRICA DEL CORAZÓN Y TEST PUNTO-EN-POLÍGONO
+      // =========================================================================
+      function heartPointRaw(a) {
+        const s = Math.sin(a);
+        const x = 16 * s * s * s;
+        const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+        return { x, y };
+      }
+
+      // Convierte coordenadas paramétricas a coordenadas de canvas (Y invertido)
+      function heartToCanvas(a, scale, cx, cy, radialScale = 1.0) {
+        const p = heartPointRaw(a);
+        return {
+          x: cx + p.x * scale * radialScale,
+          y: cy - p.y * scale * radialScale
+        };
+      }
+
+      function buildHeartPolygon(scale, cx, cy, samples = 240) {
+        const poly = [];
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (let i = 0; i < samples; i++) {
+          const a = (i / samples) * Math.PI * 2;
+          const pt = heartToCanvas(a, scale, cx, cy, 1.0);
+          poly.push(pt);
+          if (pt.x < minX) minX = pt.x;
+          if (pt.x > maxX) maxX = pt.x;
+          if (pt.y < minY) minY = pt.y;
+          if (pt.y > maxY) maxY = pt.y;
+        }
+        return { poly, minX, maxX, minY, maxY };
+      }
+
+      // Ray-casting clásico para comprobar si (px, py) está dentro del corazón
+      function pointInPolygon(px, py, poly) {
+        let inside = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const xi = poly[i].x, yi = poly[i].y;
+          const xj = poly[j].x, yj = poly[j].y;
+          const intersect = ((yi > py) !== (yj > py)) &&
+            (px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-12) + xi);
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      // =========================================================================
+      // 4. ESTADO GLOBAL Y CONFIGURACIÓN DEL CANVAS (HiDPI)
+      // =========================================================================
+      const canvas = document.getElementById("heart-canvas");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const hoverPill = document.getElementById("hover-pill");
+
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+      let dpr = 1;
+      let heartCenter = { x: viewW * 0.5, y: viewH * 0.5 };
+      let heartScale = 16;
+
+      // Lista final de palabras colocadas:
+      // { text, lang, x, y, w, h, fontSize, r, g, b, appearTime, phase }
+      let placedWords = [];
+
+      const state = {
+        elapsed: 0,
+        paused: false,
+        speed: 1.0,
+        hoveredIndex: -1,
+        pointerX: -9999,
+        pointerY: -9999,
+        pulsePhase: 0
+      };
+
+      // =========================================================================
+      // 5. ALGORITMO DE COLOCACIÓN EN 2 FASES (SIN SOLAPAMIENTO)
+      // =========================================================================
+      function buildLayout() {
+        const rng = createMulberry32(11);
+        placedWords = [];
+
+        // Escala proporcional al tamaño de pantalla con margen cómodo
+        const minDim = Math.min(viewW, viewH);
+        heartScale = (minDim * 0.415) / 16.5;
+        // Centrar ligeramente hacia abajo porque la parte superior del corazón es más alta
+        heartCenter = {
+          x: viewW * 0.5,
+          y: viewH * 0.475
+        };
+
+        const { poly, minX, maxX, minY, maxY } = buildHeartPolygon(heartScale, heartCenter.x, heartCenter.y, 240);
+
+        // Escala de fuente proporcional al radio del corazón (~10px - 16px en desktop)
+        const sizeFactor = Math.max(0.62, Math.min(1.18, heartScale / 18.5));
+        const fontSizes = [10, 11.5, 13, 14.5, 16].map(s => Math.max(8, Math.round(s * sizeFactor * 10) / 10));
+
+        // Caché de mediciones de texto por (phraseIndex, fontSize)
+        const measureCache = new Map();
+        function measureWord(phraseObj, fontSize) {
+          const key = `${phraseObj.text}|${fontSize}`;
+          let m = measureCache.get(key);
+          if (m) return m;
+          ctx.font = `700 ${fontSize}px ${FONT_STACK}`;
+          const metrics = ctx.measureText(phraseObj.text);
+          const w = metrics.width;
+          const h = fontSize * 1.12;
+          m = { w, h };
+          measureCache.set(key, m);
+          return m;
+        }
+
+        // Lista de AABBs ocupados para detección de colisiones
+        const boxes = [];
+        const padX = Math.max(2.5, 3.5 * sizeFactor);
+        const padY = Math.max(1.8, 2.6 * sizeFactor);
+
+        function collides(x, y, w, h) {
+          const left = x - w * 0.5 - padX;
+          const right = x + w * 0.5 + padX;
+          const top = y - h * 0.5 - padY;
+          const bottom = y + h * 0.5 + padY;
+          for (let i = 0; i < boxes.length; i++) {
+            const b = boxes[i];
+            if (left < b.right && right > b.left && top < b.bottom && bottom > b.top) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        function pickColor() {
+          const base = COLOR_PALETTE[Math.floor(rng() * COLOR_PALETTE.length)];
+          // Sutil variación de luminancia por palabra
+          const lum = 0.86 + rng() * 0.22;
+          return [
+            Math.min(255, Math.round(base[0] * lum)),
+            Math.min(255, Math.round(base[1] * lum)),
+            Math.min(255, Math.round(base[2] * lum))
+          ];
+        }
+
+        function commitWord(phraseObj, x, y, w, h, fontSize, phase, orderKey) {
+          const [r, g, b] = pickColor();
+          boxes.push({
+            left: x - w * 0.5,
+            right: x + w * 0.5,
+            top: y - h * 0.5,
+            bottom: y + h * 0.5
+          });
+          placedWords.push({
+            text: phraseObj.text,
+            lang: phraseObj.lang,
+            x, y, w, h,
+            fontSize,
+            r, g, b,
+            phase,
+            orderKey,
+            appearTime: 0
+          });
+        }
+
+        // -----------------------------------------------------------------------
+        // FASE 1: BANDA EXTERIOR HORARIA (3 capas de borde: 1.0, 0.92, 0.84)
+        // -----------------------------------------------------------------------
+        const rimLayers = [
+          { rScale: 1.00, steps: 140, jitter: 0.015 },
+          { rScale: 0.915, steps: 115, jitter: 0.022 },
+          { rScale: 0.835, steps: 95, jitter: 0.025 }
+        ];
+
+        const phase1Items = [];
+
+        for (let l = 0; l < rimLayers.length; l++) {
+          const layer = rimLayers[l];
+          for (let i = 0; i < layer.steps; i++) {
+            const a = (i / layer.steps) * Math.PI * 2;
+            const jitterR = layer.rScale + (rng() - 0.5) * layer.jitter;
+            const pt = heartToCanvas(a, heartScale, heartCenter.x, heartCenter.y, jitterR);
+
+            // Probar hasta 6 candidatos para encajar una palabra sin solapar
+            for (let attempt = 0; attempt < 6; attempt++) {
+              const phraseObj = PHRASES[Math.floor(rng() * PHRASES.length)];
+              const sizeIdx = attempt < 3
+                ? Math.floor(rng() * fontSizes.length)
+                : Math.floor(rng() * 2); // tamaños más chicos en reintentos
+              const fontSize = fontSizes[sizeIdx];
+              const { w, h } = measureWord(phraseObj, fontSize);
+
+              if (!collides(pt.x, pt.y, w, h)) {
+                commitWord(phraseObj, pt.x, pt.y, w, h, fontSize, 1, a);
+                phase1Items.push(placedWords[placedWords.length - 1]);
+                break;
+              }
+            }
+          }
+        }
+
+        // Ordenar Fase 1 por ángulo 'a' (0 -> 2π) para un trazado horario impecable
+        phase1Items.sort((p1, p2) => p1.orderKey - p2.orderKey);
+        const p1Count = Math.max(1, phase1Items.length);
+        for (let i = 0; i < phase1Items.length; i++) {
+          phase1Items[i].appearTime = (i / p1Count) * PHASE1_DURATION;
+        }
+
+        // -----------------------------------------------------------------------
+        // FASE 2: RELLENO INTERIOR POR BARRIDO (DE ARRIBA HACIA ABAJO)
+        // -----------------------------------------------------------------------
+        const phase2Items = [];
+        const rowStep = Math.max(10, fontSizes[1] * 1.18);
+        const colStep = Math.max(12, fontSizes[0] * 1.35);
+
+        for (let y = minY + rowStep * 0.6; y <= maxY - rowStep * 0.5; y += rowStep) {
+          const yJitter = (rng() - 0.5) * (rowStep * 0.18);
+          const scanY = y + yJitter;
+
+          for (let x = minX + colStep * 0.5; x <= maxX - colStep * 0.5; x += colStep) {
+            if (!pointInPolygon(x, scanY, poly)) continue;
+
+            // Intentar colocar una frase (probando varios candidatos/tamaños para huecos)
+            for (let attempt = 0; attempt < 7; attempt++) {
+              const phraseObj = PHRASES[Math.floor(rng() * PHRASES.length)];
+              const sizeIdx = attempt < 3
+                ? Math.floor(rng() * fontSizes.length)
+                : (attempt < 5 ? Math.floor(rng() * 3) : 0);
+              const fontSize = fontSizes[sizeIdx];
+              const { w, h } = measureWord(phraseObj, fontSize);
+
+              // Verificar que el centro y los extremos izquierdo/derecho queden dentro del corazón
+              const halfW = w * 0.46;
+              if (
+                pointInPolygon(x - halfW, scanY, poly) &&
+                pointInPolygon(x + halfW, scanY, poly) &&
+                !collides(x, scanY, w, h)
+              ) {
+                commitWord(phraseObj, x, scanY, w, h, fontSize, 2, scanY * 10000 + x);
+                phase2Items.push(placedWords[placedWords.length - 1]);
+                break;
+              }
+            }
+          }
+        }
+
+        const p2Count = Math.max(1, phase2Items.length);
+        for (let i = 0; i < phase2Items.length; i++) {
+          phase2Items[i].appearTime = PHASE1_DURATION + (i / p2Count) * PHASE2_DURATION;
+        }
+      }
+
+      // =========================================================================
+      // 6. REDIMENSIONADO RESPONSIVO PRESERVANDO PROGRESO
+      // =========================================================================
+      function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        buildLayout();
+        updateHoverTarget();
+      }
+
+      // =========================================================================
+      // 7. DETECCIÓN DE HOVER / TAP SOBRE FRASES VISIBLES
+      // =========================================================================
+      function getCurrentHeartbeatScale() {
+        if (state.elapsed < TOTAL_REVEAL + 0.4) return 1.0;
+        const t = state.pulsePhase;
+        // Latido orgánico muy sutil (doble pulso suave)
+        const beat = Math.pow(Math.max(0, Math.sin(t * 2.1)), 6) * 0.016
+                   + Math.pow(Math.max(0, Math.sin(t * 2.1 - 0.55)), 8) * 0.009;
+        return 1.0 + beat;
+      }
+
+      function updateHoverTarget() {
+        if (state.pointerX < 0 || state.pointerY < 0) {
+          setHoveredIndex(-1);
+          return;
+        }
+
+        const hbScale = getCurrentHeartbeatScale();
+        // Convertir coordenadas del puntero al espacio del corazón
+        const lx = heartCenter.x + (state.pointerX - heartCenter.x) / hbScale;
+        const ly = heartCenter.y + (state.pointerY - heartCenter.y) / hbScale;
+
+        let found = -1;
+        for (let i = placedWords.length - 1; i >= 0; i--) {
+          const w = placedWords[i];
+          if (state.elapsed < w.appearTime + 0.05) continue;
+          if (
+            lx >= w.x - w.w * 0.52 &&
+            lx <= w.x + w.w * 0.52 &&
+            ly >= w.y - w.h * 0.55 &&
+            ly <= w.y + w.h * 0.55
+          ) {
+            found = i;
+            break;
+          }
+        }
+        setHoveredIndex(found);
+      }
+
+      function setHoveredIndex(idx) {
+        if (state.hoveredIndex === idx) return;
+        state.hoveredIndex = idx;
+        if (idx >= 0) {
+          const item = placedWords[idx];
+          canvas.style.cursor = "pointer";
+          hoverPill.innerHTML = `${item.text}<span class="lang-sep">—</span><span class="lang-name">${item.lang}</span>`;
+          hoverPill.classList.add("visible");
+        } else {
+          canvas.style.cursor = "default";
+          hoverPill.classList.remove("visible");
+        }
+      }
+
+      // =========================================================================
+      // 8. RENDERIZADO A 60 FPS (FADE-IN + GLOW + LATIDO AMBIENTAL)
+      // =========================================================================
+      function easeOutCubic(t) {
+        const u = 1 - t;
+        return 1 - u * u * u;
+      }
+
+      function renderFrame() {
+        // Fondo negro puro (#000000)
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        const hbScale = getCurrentHeartbeatScale();
+        const finishedFactor = Math.max(0, Math.min(1, (state.elapsed - TOTAL_REVEAL) / 1.2));
+
+        // Aura roja ambiental muy suave detrás del corazón una vez completado
+        if (finishedFactor > 0.01) {
+          const auraR = heartScale * 22 * hbScale;
+          const auraAlpha = (0.085 + (hbScale - 1.0) * 2.2) * finishedFactor;
+          const grad = ctx.createRadialGradient(
+            heartCenter.x, heartCenter.y, heartScale * 2,
+            heartCenter.x, heartCenter.y, auraR
+          );
+          grad.addColorStop(0, `rgba(255, 45, 55, ${auraAlpha.toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(170, 15, 25, ${(auraAlpha * 0.45).toFixed(3)})`);
+          grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, viewW, viewH);
+        }
+
+        ctx.save();
+        if (hbScale !== 1.0) {
+          ctx.translate(heartCenter.x, heartCenter.y);
+          ctx.scale(hbScale, hbScale);
+          ctx.translate(-heartCenter.x, -heartCenter.y);
+        }
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        let lastFontSize = -1;
+
+        for (let i = 0; i < placedWords.length; i++) {
+          const w = placedWords[i];
+          const age = state.elapsed - w.appearTime;
+          if (age <= 0) continue;
+
+          const p = Math.min(1, age / FADE_DURATION);
+          const eased = easeOutCubic(p);
+
+          // Transición desde carmesí oscuro rgb(70, 5, 10) hasta su rojo/coral vibrante
+          const r = Math.round(70 + (w.r - 70) * eased);
+          const g = Math.round(5 + (w.g - 5) * eased);
+          const b = Math.round(10 + (w.b - 10) * eased);
+
+          const isHovered = (i === state.hoveredIndex);
+
+          if (w.fontSize !== lastFontSize) {
+            ctx.font = `700 ${w.fontSize}px ${FONT_STACK}`;
+            lastFontSize = w.fontSize;
+          }
+
+          // Destello inicial suave al aparecer + resplandor cálido delicado en reposo
+          const flash = p < 1 ? Math.sin(p * Math.PI) : 0;
+
+          if (isHovered) {
+            ctx.shadowColor = "rgba(255, 130, 120, 0.95)";
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = `rgba(255, 225, 225, 1)`;
+          } else {
+            ctx.shadowColor = `rgba(255, 50, 45, ${(0.38 + flash * 0.52).toFixed(3)})`;
+            ctx.shadowBlur = 4 + flash * 9;
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${eased.toFixed(3)})`;
+          }
+
+          ctx.fillText(w.text, w.x, w.y);
+        }
+
+        ctx.shadowBlur = 0;
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 9. BUCLE PRINCIPAL DE ANIMACIÓN
+      // =========================================================================
+      let lastNow = performance.now();
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastNow) / 1000);
+        lastNow = now;
+
+        if (!state.paused) {
+          state.elapsed += dt * state.speed;
+          if (state.elapsed >= TOTAL_REVEAL) {
+            state.pulsePhase += dt;
+          }
+        }
+
+        renderFrame();
+        requestAnimationFrame(loop);
+      }
+
+      // =========================================================================
+      // 10. CONTROLES E INTERACCIÓN (MOUSE, TÁCTIL Y TECLADO)
+      // =========================================================================
+      const btnPause = document.getElementById("btn-pause");
+      const btnReset = document.getElementById("btn-reset");
+      const btnHide = document.getElementById("btn-hide");
+      const btnShow = document.getElementById("btn-show-controls");
+      const controlsBar = document.getElementById("controls-bar");
+      const speedButtons = Array.from(document.querySelectorAll(".speed-btn"));
+      const SPEEDS = [0.5, 1, 2];
+
+      function syncSpeedButtons() {
+        speedButtons.forEach(btn => {
+          const val = parseFloat(btn.dataset.speed);
+          btn.classList.toggle("is-active", Math.abs(val - state.speed) < 0.01);
+        });
+      }
+
+      function togglePause() {
+        state.paused = !state.paused;
+        btnPause.textContent = state.paused ? "▶ Reanudar" : "⏸ Pausar";
+        btnPause.classList.toggle("is-active", state.paused);
+      }
+
+      function resetAnimation() {
+        state.elapsed = 0;
+        state.pulsePhase = 0;
+        if (state.paused) togglePause();
+        setHoveredIndex(-1);
+      }
+
+      function setSpeed(val) {
+        state.speed = val;
+        syncSpeedButtons();
+      }
+
+      function stepSpeed(delta) {
+        const idx = SPEEDS.findIndex(s => Math.abs(s - state.speed) < 0.01);
+        const nextIdx = Math.max(0, Math.min(SPEEDS.length - 1, (idx === -1 ? 1 : idx) + delta));
+        setSpeed(SPEEDS[nextIdx]);
+      }
+
+      function toggleControls() {
+        const isHidden = controlsBar.classList.contains("hidden");
+        if (isHidden) {
+          controlsBar.classList.remove("hidden");
+          btnShow.style.display = "none";
+        } else {
+          controlsBar.classList.add("hidden");
+          btnShow.style.display = "inline-flex";
+        }
+      }
+
+      btnPause.addEventListener("click", togglePause);
+      btnReset.addEventListener("click", resetAnimation);
+      btnHide.addEventListener("click", toggleControls);
+      btnShow.addEventListener("click", toggleControls);
+
+      speedButtons.forEach(btn => {
+        btn.addEventListener("click", () => setSpeed(parseFloat(btn.dataset.speed)));
+      });
+
+      // Atajos de teclado: Espacio, R, + / -, H
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          togglePause();
+        } else if (e.key === "r" || e.key === "R") {
+          resetAnimation();
+        } else if (e.key === "+" || e.key === "=") {
+          stepSpeed(1);
+        } else if (e.key === "-" || e.key === "_") {
+          stepSpeed(-1);
+        } else if (e.key === "h" || e.key === "H") {
+          toggleControls();
+        }
+      });
+
+      // Hover con mouse
+      canvas.addEventListener("pointermove", (e) => {
+        if (e.pointerType === "mouse") {
+          state.pointerX = e.clientX;
+          state.pointerY = e.clientY;
+          updateHoverTarget();
+        }
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        state.pointerX = -9999;
+        state.pointerY = -9999;
+        setHoveredIndex(-1);
+      });
+
+      // Tap en móvil para inspeccionar una frase
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.pointerType !== "mouse") {
+          state.pointerX = e.clientX;
+          state.pointerY = e.clientY;
+          updateHoverTarget();
+        }
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+
+      // =========================================================================
+      // 11. INICIALIZACIÓN
+      // =========================================================================
+      window.onload = () => {
+        resizeCanvas();
+        syncSpeedButtons();
+        lastNow = performance.now();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
